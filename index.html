@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SDFXN - Memory Match Puzzle</title>
+
+<!-- Stylish Google Font -->
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&display=swap" rel="stylesheet">
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    font-family:Arial,Helvetica,sans-serif;
+    background:linear-gradient(135deg,#0b1220,#122c1f,#08130d);
+    color:#fff;
+    text-align:center;
+    min-height:100vh;
+}
+
+/* ---------- TITLE ---------- */
+
+h1{
+    margin-top:25px;
+    font-family:'Cinzel',serif;
+    font-size:72px;
+    font-weight:900;
+    letter-spacing:12px;
+    text-transform:uppercase;
+
+    background:linear-gradient(
+        90deg,
+        #A7F3D0,
+        #34D399,
+        #10B981,
+        #059669,
+        #10B981,
+        #A7F3D0
+    );
+
+    background-size:250% auto;
+
+    -webkit-background-clip:text;
+    -webkit-text-fill-color:transparent;
+    background-clip:text;
+    color:transparent;
+
+    text-shadow:
+        0 0 10px rgba(52,211,153,.35),
+        0 0 20px rgba(16,185,129,.30),
+        0 0 30px rgba(5,150,105,.20);
+
+    animation:shine 6s linear infinite;
+}
+
+@keyframes shine{
+    from{
+        background-position:0% center;
+    }
+    to{
+        background-position:250% center;
+    }
+}
+
+.subtitle{
+    color:#cbd5e1;
+    margin-top:8px;
+    margin-bottom:20px;
+    font-size:18px;
+    letter-spacing:3px;
+}
+
+/* ---------- HUD ---------- */
+
+#stats{
+    display:flex;
+    justify-content:center;
+    flex-wrap:wrap;
+    gap:18px;
+    margin-bottom:20px;
+}
+
+.stat{
+    background:rgba(255,255,255,.08);
+    padding:12px 18px;
+    border-radius:12px;
+    min-width:130px;
+    backdrop-filter:blur(5px);
+}
+
+button{
+    background:#10B981;
+    color:white;
+    border:none;
+    border-radius:10px;
+    padding:12px 22px;
+    font-size:16px;
+    cursor:pointer;
+    transition:.2s;
+}
+
+button:hover{
+    transform:scale(1.05);
+    background:#059669;
+}
+
+/* ---------- BOARD ---------- */
+
+#board{
+    width:min(92vw,560px);
+    margin:auto;
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:14px;
+}
+
+.card{
+    aspect-ratio:1;
+    background:#1e293b;
+    border-radius:14px;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    font-size:44px;
+    cursor:pointer;
+    transition:.25s;
+    user-select:none;
+    border:2px solid rgba(255,255,255,.05);
+}
+
+.card:hover{
+    transform:translateY(-2px);
+}
+
+.card.revealed{
+    background:white;
+    color:#111;
+}
+
+.card.matched{
+    background:#10B981;
+    color:white;
+    cursor:default;
+}
+
+#message{
+    margin:25px;
+    font-size:28px;
+    font-weight:bold;
+    color:#A7F3D0;
+}
+</style>
+</head>
+
+<body>
+
+<h1>SDFXN</h1>
+<div class="subtitle">MEMORY MATCH PUZZLE</div>
+
+<div id="stats">
+
+    <div class="stat" id="moves">
+        Moves: 0
+    </div>
+
+    <div class="stat" id="best">
+        Best: --
+    </div>
+
+    <button onclick="startGame()">
+        🔄 Restart
+    </button>
+
+</div>
+
+<div id="board"></div>
+
+<div id="message"></div>
+
+<script>
+
+const icons=[
+"⚽","🏆","🥅","⭐",
+"🎯","🔥","🎮","💎"
+];
+
+let cards=[];
+let first=null;
+let second=null;
+let lock=false;
+let moves=0;
+let matches=0;
+
+let best=
+Number(localStorage.getItem("SDFXN_MEMORY_BEST"))||0;
+
+updateBestDisplay();
+
+function updateBestDisplay(){
+
+    document.getElementById("best").textContent=
+    best>0 ? "Best: "+best : "Best: --";
+
+}
+
+function shuffle(arr){
+
+    for(let i=arr.length-1;i>0;i--){
+
+        let j=Math.floor(Math.random()*(i+1));
+
+        [arr[i],arr[j]]=[arr[j],arr[i]];
+
+    }
+
+}
+
+function startGame(){
+
+    moves=0;
+    matches=0;
+
+    first=null;
+    second=null;
+
+    lock=false;
+
+    document.getElementById("moves").textContent=
+    "Moves: 0";
+
+    document.getElementById("message").textContent="";
+
+    cards=[...icons,...icons];
+
+    shuffle(cards);
+
+    const board=document.getElementById("board");
+
+    board.innerHTML="";
+
+    cards.forEach((emoji,index)=>{
+
+        const div=document.createElement("div");
+
+        div.className="card";
+
+        div.textContent="?";
+
+        div.dataset.index=index;
+
+        div.onclick=()=>flip(div,index);
+
+        board.appendChild(div);
+
+    });
+
+}
+
+function flip(card,index){
+
+    if(lock) return;
+
+    if(card.classList.contains("matched")) return;
+
+    if(card===first) return;
+
+    card.classList.add("revealed");
+
+    card.textContent=cards[index];
+
+    if(first===null){
+
+        first=card;
+
+        return;
+
+    }
+
+    second=card;
+
+    lock=true;
+
+    moves++;
+
+    document.getElementById("moves").textContent=
+    "Moves: "+moves;
+
+    const a=cards[first.dataset.index];
+
+    const b=cards[second.dataset.index];
+
+    if(a===b){
+
+        first.classList.add("matched");
+
+        second.classList.add("matched");
+
+        first=null;
+
+        second=null;
+
+        lock=false;
+
+        matches++;
+
+        if(matches===icons.length){
+
+            document.getElementById("message").textContent=
+            "🎉 Congratulations! You solved the puzzle!";
+
+            if(best===0 || moves<best){
+
+                best=moves;
+
+                localStorage.setItem(
+                    "SDFXN_MEMORY_BEST",
+                    best
+                );
+
+                updateBestDisplay();
+
+            }
+
+        }
+
+    }else{
+
+        setTimeout(()=>{
+
+            first.classList.remove("revealed");
+            second.classList.remove("revealed");
+
+            first.textContent="?";
+            second.textContent="?";
+
+            first=null;
+            second=null;
+
+            lock=false;
+
+        },700);
+
+    }
+
+}
+
+startGame();
+
+</script>
+
+</body>
+</html>
